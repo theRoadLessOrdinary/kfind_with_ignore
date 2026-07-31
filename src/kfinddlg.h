@@ -21,9 +21,11 @@ QT_FORWARD_DECLARE_CLASS(QUrl)
 class KQuery;
 class KfindTabWidget;
 class KFindTreeView;
+class KFindIconView;
 class QPushButton;
 class QStatusBar;
 class QCheckBox;
+class QStackedWidget;
 
 class KfindDlg : public QDialog
 {
@@ -56,6 +58,7 @@ public Q_SLOTS:
     void finishAndClose();
     void showIgnoreListDialog();
     void showSettingsDialog();
+    void setIconsModeEnabled(bool enabled);
 
 Q_SIGNALS:
     void haveResults(bool);
@@ -64,10 +67,13 @@ Q_SIGNALS:
 private:
     KfindTabWidget *tabWidget = nullptr;
     KFindTreeView *win = nullptr;
+    KFindIconView *m_iconView = nullptr;
+    QStackedWidget *m_resultsStack = nullptr;
     QPushButton *m_saveAsButton = nullptr;
     QPushButton *m_ignoreListButton = nullptr;
     QPushButton *m_settingsButton = nullptr;
     QCheckBox *m_showThumbnailsCb = nullptr;
+    QCheckBox *m_iconsModeCb = nullptr;
     QPushButton *m_stopButton = nullptr;
     QPushButton *m_findButton = nullptr;
     QStatusBar *mStatusBar = nullptr;

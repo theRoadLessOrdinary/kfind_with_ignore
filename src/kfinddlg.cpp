@@ -12,6 +12,7 @@
 #include <QFileDialog>
 #include <QHBoxLayout>
 #include <QPushButton>
+#include <QStackedWidget>
 #include <QStatusBar>
 #include <QDialog>
 #include <QVBoxLayout>
@@ -51,6 +52,11 @@ KfindDlg::KfindDlg(const QUrl &url, QWidget *parent)
 
     // prepare window for find results
     win = new KFindTreeView(frame, this);
+    m_iconView = new KFindIconView(frame, win);
+
+    m_resultsStack = new QStackedWidget(frame);
+    m_resultsStack->addWidget(win);
+    m_resultsStack->addWidget(m_iconView);
 
     mStatusBar = new QStatusBar(frame);
     
@@ -68,10 +74,19 @@ KfindDlg::KfindDlg(const QUrl &url, QWidget *parent)
     m_showThumbnailsCb = new QCheckBox(i18nc("@option:check", "Show t&humbnails"), frame);
     m_showThumbnailsCb->setChecked(true);
 
+    m_iconsModeCb = new QCheckBox(i18nc("@option:check", "&Icons mode"), frame);
+    m_iconsModeCb->setChecked(false);
+
+    QHBoxLayout *displayOptionsLayout = new QHBoxLayout();
+    displayOptionsLayout->addWidget(m_showThumbnailsCb);
+    displayOptionsLayout->addSpacing(16);
+    displayOptionsLayout->addWidget(m_iconsModeCb);
+    displayOptionsLayout->addStretch();
+
     QVBoxLayout *vBox = new QVBoxLayout(frame);
     vBox->addWidget(tabWidget, 0);
-    vBox->addWidget(m_showThumbnailsCb, 0);
-    vBox->addWidget(win, 1);
+    vBox->addLayout(displayOptionsLayout, 0);
+    vBox->addWidget(m_resultsStack, 1);
     vBox->addWidget(mStatusBar, 0);
 
     QDialogButtonBox *buttonBox = new QDialogButtonBox(QDialogButtonBox::Help | QDialogButtonBox::Close, this);
@@ -111,6 +126,7 @@ KfindDlg::KfindDlg(const QUrl &url, QWidget *parent)
     connect(m_ignoreListButton, &QPushButton::clicked, this, &KfindDlg::showIgnoreListDialog);
     connect(m_settingsButton, &QPushButton::clicked, this, &KfindDlg::showSettingsDialog);
     connect(m_showThumbnailsCb, &QCheckBox::toggled, win, &KFindTreeView::setThumbnailsEnabled);
+    connect(m_iconsModeCb, &QCheckBox::toggled, this, &KfindDlg::setIconsModeEnabled);
 
     connect(buttonBox->button(QDialogButtonBox::Close), &QPushButton::clicked, this, &KfindDlg::finishAndClose);
 
@@ -485,6 +501,11 @@ void KfindDlg::showSettingsDialog()
     connect(dialogButtonBox, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
 
     dialog.exec();
+}
+
+void KfindDlg::setIconsModeEnabled(bool enabled)
+{
+    m_resultsStack->setCurrentWidget(enabled ? static_cast<QWidget *>(m_iconView) : static_cast<QWidget *>(win));
 }
 
 #include "moc_kfinddlg.cpp"

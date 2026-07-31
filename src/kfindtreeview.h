@@ -15,6 +15,7 @@
 #include <QDir>
 #include <QDragMoveEvent>
 #include <QIcon>
+#include <QListView>
 #include <QSet>
 #include <QSortFilterProxyModel>
 #include <QTreeView>
@@ -131,6 +132,24 @@ public:
     int itemCount() const;
 
     QList<QUrl> selectedUrls() const;
+    KFileItemList selectedFileItems() const;
+
+    /**
+     * Open a single item, given a proxy-model index. Used by both this
+     * view's own slotExecute() (single/double-click handling) and
+     * KFindIconView's doubleClicked, so the two views open files the
+     * same way without duplicating the KIO::OpenUrlJob setup.
+     */
+    void openItem(const QModelIndex &proxyIndex);
+
+    /**
+     * Build and show the right-click context menu for a given selection,
+     * at an already-computed global screen position. Shared by this
+     * view's own contextMenuRequested() and by KFindIconView, so both
+     * views get the identical menu (Open/Copy/Delete/Ignore/Hide/etc.)
+     * regardless of which one the user right-clicked in.
+     */
+    void showContextMenu(const KFileItemList &fileList, const QPoint &globalPos);
 
 public Q_SLOTS:
     void copySelection();
@@ -157,11 +176,11 @@ private Q_SLOTS:
     void slotExecuteSelected();
 
     void openContainingFolder();
-    
-    void showIgnoreMenu(const QPoint &pos);
+
+    void showIgnoreMenu(const KFileItem &item, const QPoint &globalPos);
     void addToIgnoreList(const QString &pattern);
 
-    void showHideMenu(const QPoint &pos);
+    void showHideMenu(const KFileItem &item, const QPoint &globalPos);
     void addToHideList(const QString &pattern);
 
     void slotGotPreview(const KFileItem &item, const QPixmap &preview);
@@ -176,7 +195,6 @@ Q_SIGNALS:
     void resultSelected(bool);
 
 private:
-    KFileItemList selectedFileItems() const;
     void resizeToContents();
     void requestPreviews(const KFileItemList &items);
 
@@ -193,6 +211,24 @@ private:
     Qt::MouseButtons m_mouseButtons;
 
     KfindDlg *const m_kfindDialog;
+};
+
+/**
+ * Grid/icon display for search results, mirroring Dolphin's Icons view.
+ * Shares KFindTreeView's model and selection model directly (no
+ * duplicated selection state), and delegates opening files and building
+ * the right-click menu back to that view, so both views behave
+ * identically and stay in sync no matter which one the user last
+ * interacted with.
+ */
+class KFindIconView : public QListView
+{
+    Q_OBJECT
+public:
+    explicit KFindIconView(QWidget *parent, KFindTreeView *treeView);
+
+private:
+    KFindTreeView *const m_treeView;
 };
 
 #endif

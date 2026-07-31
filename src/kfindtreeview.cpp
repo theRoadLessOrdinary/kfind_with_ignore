@@ -536,7 +536,11 @@ void KFindTreeView::requestPreviews(const KFileItemList &items)
     if (items.isEmpty()) {
         return;
     }
-    KIO::PreviewJob *previewJob = KIO::filePreview(items, iconSize());
+    // Generate at Icons-mode resolution regardless of which view is
+    // currently visible: downscaling for the Details view's smaller
+    // decoration size looks fine, but the reverse (stretching a 32x32
+    // preview up to fill a 96x96 icon-view cell) looks blurry.
+    KIO::PreviewJob *previewJob = KIO::filePreview(items, QSize(96, 96));
     connect(previewJob, &KIO::PreviewJob::gotPreview, this, &KFindTreeView::slotGotPreview);
 }
 
@@ -698,21 +702,26 @@ void KFindTreeView::slotExecuteSelected()
 void KFindTreeView::slotExecute(const QModelIndex &index)
 {
     if ((m_mouseButtons & Qt::LeftButton) && QApplication::keyboardModifiers() == Qt::NoModifier) {
-        if (!index.isValid()) {
-            return;
-        }
+        openItem(index);
+    }
+}
 
-        QModelIndex realIndex = m_proxyModel->mapToSource(index);
-        if (!realIndex.isValid()) {
-            return;
-        }
+void KFindTreeView::openItem(const QModelIndex &proxyIndex)
+{
+    if (!proxyIndex.isValid()) {
+        return;
+    }
 
-        const KFindItem item = m_model->itemAtIndex(realIndex);
-        if (item.isValid()) {
-            auto *job = new KIO::OpenUrlJob(item.getFileItem().targetUrl());
-            job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, this));
-            job->start();
-        }
+    QModelIndex realIndex = m_proxyModel->mapToSource(proxyIndex);
+    if (!realIndex.isValid()) {
+        return;
+    }
+
+    const KFindItem item = m_model->itemAtIndex(realIndex);
+    if (item.isValid()) {
+        auto *job = new KIO::OpenUrlJob(item.getFileItem().targetUrl());
+        job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, this));
+        job->start();
     }
 }
 
@@ -735,7 +744,11 @@ KFileItemList KFindTreeView::selectedFileItems() const
 
 void KFindTreeView::contextMenuRequested(const QPoint &p)
 {
-    const auto fileList = selectedFileItems();
+    showContextMenu(selectedFileItems(), this->mapToGlobal(p));
+}
+
+void KFindTreeView::showContextMenu(const KFileItemList &fileList, const QPoint &globalPos)
+{
     if (fileList.isEmpty()) {
         return;
     }
@@ -773,20 +786,21 @@ void KFindTreeView::contextMenuRequested(const QPoint &p)
     // Ignore.../Hide... submenus (only for single selection of local files)
     if (fileList.count() == 1 && fileList.first().isLocalFile()) {
         m_contextMenu->addSeparator();
+        const KFileItem item = fileList.first();
         QAction *ignoreAction = new QAction(i18nc("@action:incontextmenu", "Ignore..."), this);
-        connect(ignoreAction, &QAction::triggered, this, [this, p]() {
-            showIgnoreMenu(p);
+        connect(ignoreAction, &QAction::triggered, this, [this, item, globalPos]() {
+            showIgnoreMenu(item, globalPos);
         });
         m_contextMenu->addAction(ignoreAction);
 
         QAction *hideAction = new QAction(i18nc("@action:incontextmenu", "Hide..."), this);
-        connect(hideAction, &QAction::triggered, this, [this, p]() {
-            showHideMenu(p);
+        connect(hideAction, &QAction::triggered, this, [this, item, globalPos]() {
+            showHideMenu(item, globalPos);
         });
         m_contextMenu->addAction(hideAction);
     }
 
-    m_contextMenu->exec(this->mapToGlobal(p));
+    m_contextMenu->exec(globalPos);
 }
 
 QList<QUrl> KFindTreeView::selectedUrls() const
@@ -864,18 +878,12 @@ void KFindTreeView::dragMoveEvent(QDragMoveEvent *e)
     e->accept();
 }
 
-void KFindTreeView::showIgnoreMenu(const QPoint &pos)
+void KFindTreeView::showIgnoreMenu(const KFileItem &item, const QPoint &globalPos)
 {
-    const auto fileList = selectedFileItems();
-    if (fileList.isEmpty() || fileList.count() > 1) {
-        return;
-    }
-    
-    const KFileItem &item = fileList.first();
     if (!item.isLocalFile()) {
         return;
     }
-    
+
     QString path = item.localPath();
     
     // Get the directory if it's a file, or the path itself if it's a directory
@@ -912,7 +920,7 @@ void KFindTreeView::showIgnoreMenu(const QPoint &pos)
     }
     
     // Show the menu at the cursor position
-    ignoreMenu.exec(this->mapToGlobal(pos));
+    ignoreMenu.exec(globalPos);
 }
 
 void KFindTreeView::slotGotPreview(const KFileItem &item, const QPixmap &preview)
@@ -954,14 +962,8 @@ void KFindTreeView::recheckIgnoreList()
     m_kfindDialog->setProgressMsg(str);
 }
 
-void KFindTreeView::showHideMenu(const QPoint &pos)
+void KFindTreeView::showHideMenu(const KFileItem &item, const QPoint &globalPos)
 {
-    const auto fileList = selectedFileItems();
-    if (fileList.isEmpty() || fileList.count() > 1) {
-        return;
-    }
-
-    const KFileItem &item = fileList.first();
     if (!item.isLocalFile()) {
         return;
     }
@@ -990,7 +992,7 @@ void KFindTreeView::showHideMenu(const QPoint &pos)
         });
     }
 
-    hideMenu.exec(this->mapToGlobal(pos));
+    hideMenu.exec(globalPos);
 }
 
 void KFindTreeView::addToHideList(const QString &pattern)
@@ -1017,5 +1019,39 @@ void KFindTreeView::addToHideList(const QString &pattern)
 }
 
 //END KFindTreeView
+
+//BEGIN KFindIconView
+
+KFindIconView::KFindIconView(QWidget *parent, KFindTreeView *treeView)
+    : QListView(parent)
+    , m_treeView(treeView)
+{
+    setModel(treeView->model());
+    setSelectionModel(treeView->selectionModel());
+    // Only column 0 (Name) carries an icon/label; the rest are Details-only.
+    setModelColumn(0);
+
+    setViewMode(QListView::IconMode);
+    setResizeMode(QListView::Adjust);
+    setMovement(QListView::Static);
+    setWrapping(true);
+    setSpacing(12);
+    setIconSize(QSize(96, 96));
+    setUniformItemSizes(true);
+    setWordWrap(true);
+    setSelectionMode(QAbstractItemView::ExtendedSelection);
+    setDragEnabled(true);
+    setContextMenuPolicy(Qt::CustomContextMenu);
+
+    connect(this, &QListView::doubleClicked, this, [this](const QModelIndex &index) {
+        m_treeView->openItem(index);
+    });
+
+    connect(this, &QListView::customContextMenuRequested, this, [this](const QPoint &p) {
+        m_treeView->showContextMenu(m_treeView->selectedFileItems(), mapToGlobal(p));
+    });
+}
+
+//END KFindIconView
 
 #include "moc_kfindtreeview.cpp"
