@@ -347,6 +347,30 @@ bool KFindSortFilterProxyModel::lessThan(const QModelIndex &left, const QModelIn
     }
 }
 
+bool KFindSortFilterProxyModel::filterAcceptsRow(int sourceRow, const QModelIndex &sourceParent) const
+{
+    if (m_hiddenUrls.isEmpty()) {
+        return true;
+    }
+    auto *model = static_cast<KFindItemModel *>(sourceModel());
+    const QModelIndex idx = model->index(sourceRow, 0, sourceParent);
+    return !m_hiddenUrls.contains(model->itemAtIndex(idx).getFileItem().url());
+}
+
+void KFindSortFilterProxyModel::hideUrl(const QUrl &url)
+{
+    m_hiddenUrls.insert(url);
+    invalidateFilter();
+}
+
+void KFindSortFilterProxyModel::clearHidden()
+{
+    if (!m_hiddenUrls.isEmpty()) {
+        m_hiddenUrls.clear();
+        invalidateFilter();
+    }
+}
+
 //END KFindSortFilterProxyModel
 
 //BEGIN KFindTreeView
@@ -450,6 +474,7 @@ void KFindTreeView::beginSearch(const QUrl &baseUrl)
 {
     m_baseDir = QDir(baseUrl.toLocalFile());
     m_model->clear();
+    m_proxyModel->clearHidden();
 }
 
 void KFindTreeView::endSearch()
@@ -745,7 +770,7 @@ void KFindTreeView::contextMenuRequested(const QPoint &p)
         m_contextMenu->addAction(m_actionCollection->action(QStringLiteral("properties")));
     }
 
-    // Ignore... submenu (only for single selection of local files)
+    // Ignore.../Hide... submenus (only for single selection of local files)
     if (fileList.count() == 1 && fileList.first().isLocalFile()) {
         m_contextMenu->addSeparator();
         QAction *ignoreAction = new QAction(i18nc("@action:incontextmenu", "Ignore..."), this);
@@ -753,6 +778,12 @@ void KFindTreeView::contextMenuRequested(const QPoint &p)
             showIgnoreMenu(p);
         });
         m_contextMenu->addAction(ignoreAction);
+
+        QAction *hideAction = new QAction(i18nc("@action:incontextmenu", "Hide..."), this);
+        connect(hideAction, &QAction::triggered, this, [this, p]() {
+            showHideMenu(p);
+        });
+        m_contextMenu->addAction(hideAction);
     }
 
     m_contextMenu->exec(this->mapToGlobal(p));
@@ -896,26 +927,92 @@ void KFindTreeView::addToIgnoreList(const QString &pattern)
     if (!fullPattern.endsWith(QLatin1Char('/'))) {
         fullPattern += QLatin1Char('/');
     }
-    
+
     IgnoreList::instance()->addPattern(fullPattern);
-    
-    // Remove matching items from current results
-    QList<KFindItem> itemList = m_model->getItemList();
+    recheckIgnoreList();
+}
+
+void KFindTreeView::recheckIgnoreList()
+{
+    // Remove any currently displayed items that now match the ignore
+    // list, whether the pattern just came from the right-click menu above
+    // or the list was edited directly in the Ignore List dialog.
+    const QList<KFindItem> itemList = m_model->getItemList();
     QList<QUrl> urlsToRemove;
-    
+
     for (const KFindItem &item : itemList) {
         if (IgnoreList::instance()->matches(item.getFileItem().url())) {
             urlsToRemove.append(item.getFileItem().url());
         }
     }
-    
-    // Remove items from the model
+
     for (const QUrl &url : urlsToRemove) {
         m_model->removeItem(url);
     }
-    
-    // Update progress message
+
     const QString str = i18np("one item found", "%1 items found", m_model->rowCount());
+    m_kfindDialog->setProgressMsg(str);
+}
+
+void KFindTreeView::showHideMenu(const QPoint &pos)
+{
+    const auto fileList = selectedFileItems();
+    if (fileList.isEmpty() || fileList.count() > 1) {
+        return;
+    }
+
+    const KFileItem &item = fileList.first();
+    if (!item.isLocalFile()) {
+        return;
+    }
+
+    QString path = item.localPath();
+    QString pathToUse = item.isDir() ? path : QFileInfo(path).path();
+
+    IgnoreList *ignoreList = IgnoreList::instance();
+    QStringList hierarchy = ignoreList->generatePathHierarchy(pathToUse);
+
+    if (hierarchy.isEmpty()) {
+        return;
+    }
+
+    QMenu hideMenu(this);
+    hideMenu.setTitle(i18nc("@title:menu", "Hide"));
+
+    for (const QString &pathOption : hierarchy) {
+        QString displayPath = pathOption;
+        if (!displayPath.endsWith(QLatin1Char('/'))) {
+            displayPath += QLatin1Char('/');
+        }
+        QAction *action = hideMenu.addAction(displayPath);
+        connect(action, &QAction::triggered, this, [this, pathOption]() {
+            addToHideList(pathOption);
+        });
+    }
+
+    hideMenu.exec(this->mapToGlobal(pos));
+}
+
+void KFindTreeView::addToHideList(const QString &pattern)
+{
+    // Add trailing slash for directory patterns
+    QString fullPattern = pattern;
+    if (!fullPattern.endsWith(QLatin1Char('/'))) {
+        fullPattern += QLatin1Char('/');
+    }
+
+    // Purely visual and scoped to the current result set: nothing is
+    // written to disk, and KFindTreeView::beginSearch() clears the hidden
+    // set, so this never survives into the next search.
+    const QList<KFindItem> itemList = m_model->getItemList();
+    for (const KFindItem &item : itemList) {
+        const QUrl url = item.getFileItem().url();
+        if (IgnoreList::patternMatches(fullPattern, url.toLocalFile())) {
+            m_proxyModel->hideUrl(url);
+        }
+    }
+
+    const QString str = i18np("one item found", "%1 items found", m_proxyModel->rowCount());
     m_kfindDialog->setProgressMsg(str);
 }
 

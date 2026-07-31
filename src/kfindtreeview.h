@@ -15,6 +15,7 @@
 #include <QDir>
 #include <QDragMoveEvent>
 #include <QIcon>
+#include <QSet>
 #include <QSortFilterProxyModel>
 #include <QTreeView>
 #include <QUrl>
@@ -95,8 +96,19 @@ public:
     {
     }
 
+    /**
+     * Hide a URL from the view for the rest of the current search only.
+     * Never persisted; cleared automatically on the next beginSearch().
+     */
+    void hideUrl(const QUrl &url);
+    void clearHidden();
+
 protected:
     bool lessThan(const QModelIndex &left, const QModelIndex &right) const override;
+    bool filterAcceptsRow(int sourceRow, const QModelIndex &sourceParent) const override;
+
+private:
+    QSet<QUrl> m_hiddenUrls;
 };
 
 class KFindTreeView : public QTreeView
@@ -127,6 +139,15 @@ public Q_SLOTS:
     void saveResults();
     void setThumbnailsEnabled(bool enabled);
 
+    /**
+     * Remove any currently displayed items that now match the persisted
+     * ignore list, without re-running the search. Called after the ignore
+     * list itself is edited (e.g. via the Ignore List dialog), since
+     * adding/editing a pattern there doesn't otherwise touch results
+     * already on screen.
+     */
+    void recheckIgnoreList();
+
 private Q_SLOTS:
     void deleteSelectedFiles();
     void moveToTrashSelectedFiles();
@@ -139,6 +160,9 @@ private Q_SLOTS:
     
     void showIgnoreMenu(const QPoint &pos);
     void addToIgnoreList(const QString &pattern);
+
+    void showHideMenu(const QPoint &pos);
+    void addToHideList(const QString &pattern);
 
     void slotGotPreview(const KFileItem &item, const QPixmap &preview);
 

@@ -105,19 +105,29 @@ public:
      */
     QString configFilePath() const;
 
+    /**
+     * Check if a single pattern matches a path, without touching the
+     * persisted pattern list. Used for one-off matching (e.g. the
+     * session-only "Hide" action) that mirrors Ignore's pattern syntax
+     * but should never be saved to disk.
+     * @param pattern The gitignore-style pattern to test
+     * @param path The local file path to check
+     */
+    static bool patternMatches(const QString &pattern, const QString &path);
+
 private:
     IgnoreList();
     ~IgnoreList() = default;
-    
+
     // Prevent copying
     IgnoreList(const IgnoreList&) = delete;
     IgnoreList& operator=(const IgnoreList&) = delete;
-    
+
     /**
      * Convert a gitignore-style pattern to a regular expression.
      */
-    QString patternToRegex(const QString &pattern) const;
-    
+    static QString patternToRegex(const QString &pattern);
+
     QStringList m_patterns;
     QString m_configPath;
     bool m_loaded;

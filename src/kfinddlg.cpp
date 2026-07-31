@@ -413,7 +413,7 @@ void KfindDlg::showIgnoreListDialog()
     QDialogButtonBox *dialogButtonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
     layout->addWidget(dialogButtonBox);
     
-    connect(dialogButtonBox, &QDialogButtonBox::accepted, &dialog, [&dialog, listWidget, ignoreList]() {
+    connect(dialogButtonBox, &QDialogButtonBox::accepted, &dialog, [&dialog, listWidget, ignoreList, this]() {
         // Save patterns
         QStringList newPatterns;
         for (int i = 0; i < listWidget->count(); ++i) {
@@ -423,6 +423,7 @@ void KfindDlg::showIgnoreListDialog()
             }
         }
         ignoreList->setPatterns(newPatterns);
+        win->recheckIgnoreList();
         dialog.accept();
     });
     
