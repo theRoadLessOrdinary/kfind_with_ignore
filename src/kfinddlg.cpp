@@ -437,6 +437,7 @@ void KfindDlg::showSettingsDialog()
 
     QDialog dialog(this);
     dialog.setWindowTitle(i18nc("@title:window", "Settings"));
+    dialog.setMinimumWidth(650);
 
     QVBoxLayout *layout = new QVBoxLayout(&dialog);
 
@@ -447,6 +448,8 @@ void KfindDlg::showSettingsDialog()
     QLineEdit *alwaysStartInEdit = new QLineEdit(&dialog);
     alwaysStartInEdit->setText(settingsGroup.readPathEntry("AlwaysStartIn", QString()));
     alwaysStartInEdit->setPlaceholderText(i18nc("@info:placeholder", "(leave empty to not force a folder)"));
+    alwaysStartInEdit->setMinimumWidth(550);
+    alwaysStartInEdit->setMinimumHeight(36);
     QPushButton *browseButton = new QPushButton(i18nc("@action:button", "Browse..."), &dialog);
     alwaysStartInLayout->addWidget(alwaysStartInEdit);
     alwaysStartInLayout->addWidget(browseButton);
