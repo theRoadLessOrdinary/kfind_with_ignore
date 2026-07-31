@@ -36,6 +36,7 @@
 #include <KIO/OpenFileManagerWindowJob>
 #include <KIO/OpenUrlJob>
 #include <KIO/DeleteOrTrashJob>
+#include <KIO/PreviewJob>
 
 // Permission strings
 #include <KLazyLocalizedString>
@@ -140,6 +141,31 @@ QVariant KFindItemModel::data(const QModelIndex &index, int role) const
         return QVariant();
     }
     return QVariant();
+}
+
+void KFindItemModel::updateIcon(const QUrl &url, const QIcon &icon)
+{
+    const int itemCount = m_itemList.size();
+    for (int i = 0; i < itemCount; i++) {
+        if (m_itemList.at(i).getFileItem().url() == url) {
+            m_itemList[i].setIcon(icon);
+            const QModelIndex idx = index(i, 0);
+            Q_EMIT dataChanged(idx, idx, {Qt::DecorationRole});
+            return;
+        }
+    }
+}
+
+void KFindItemModel::resetIcons()
+{
+    const int itemCount = m_itemList.size();
+    for (int i = 0; i < itemCount; i++) {
+        const KFileItem &fileItem = m_itemList.at(i).getFileItem();
+        m_itemList[i].setIcon(QIcon::fromTheme(fileItem.iconName()));
+    }
+    if (itemCount > 0) {
+        Q_EMIT dataChanged(index(0, 0), index(itemCount - 1, 0), {Qt::DecorationRole});
+    }
 }
 
 void KFindItemModel::removeItem(const QUrl &url)
@@ -293,6 +319,11 @@ KFileItem KFindItem::getFileItem() const
     return m_fileItem;
 }
 
+void KFindItem::setIcon(const QIcon &icon)
+{
+    m_icon = icon;
+}
+
 bool KFindItem::isValid() const
 {
     return !m_fileItem.isNull();
@@ -335,6 +366,7 @@ KFindTreeView::KFindTreeView(QWidget *parent, KfindDlg *findDialog)
     setSortingEnabled(true);
     setDragEnabled(true);
     setContextMenuPolicy(Qt::CustomContextMenu);
+    setIconSize(QSize(32, 32));
 
     connect(this, &KFindTreeView::customContextMenuRequested, this, &KFindTreeView::contextMenuRequested);
 
@@ -462,6 +494,46 @@ void KFindTreeView::insertItems(const QList< QPair<KFileItem, QString> > &pairs)
         scrollTo(selectedVisible.last());
     }
     horizontalScrollBar()->setValue(hScroll);
+
+    if (m_thumbnailsEnabled) {
+        KFileItemList previewItems;
+        for (const auto &[item, dir] : pairs) {
+            if (item.isLocalFile() && !item.isDir()) {
+                previewItems.append(item);
+            }
+        }
+        requestPreviews(previewItems);
+    }
+}
+
+void KFindTreeView::requestPreviews(const KFileItemList &items)
+{
+    if (items.isEmpty()) {
+        return;
+    }
+    KIO::PreviewJob *previewJob = KIO::filePreview(items, iconSize());
+    connect(previewJob, &KIO::PreviewJob::gotPreview, this, &KFindTreeView::slotGotPreview);
+}
+
+void KFindTreeView::setThumbnailsEnabled(bool enabled)
+{
+    if (m_thumbnailsEnabled == enabled) {
+        return;
+    }
+    m_thumbnailsEnabled = enabled;
+
+    if (enabled) {
+        KFileItemList previewItems;
+        for (const KFindItem &item : m_model->getItemList()) {
+            const KFileItem &fileItem = item.getFileItem();
+            if (fileItem.isLocalFile() && !fileItem.isDir()) {
+                previewItems.append(fileItem);
+            }
+        }
+        requestPreviews(previewItems);
+    } else {
+        m_model->resetIcons();
+    }
 }
 
 void KFindTreeView::removeItem(const QUrl &url)
@@ -810,6 +882,11 @@ void KFindTreeView::showIgnoreMenu(const QPoint &pos)
     
     // Show the menu at the cursor position
     ignoreMenu.exec(this->mapToGlobal(pos));
+}
+
+void KFindTreeView::slotGotPreview(const KFileItem &item, const QPixmap &preview)
+{
+    m_model->updateIcon(item.url(), QIcon(preview));
 }
 
 void KFindTreeView::addToIgnoreList(const QString &pattern)

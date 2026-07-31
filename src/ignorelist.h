@@ -24,9 +24,9 @@
  * - ? for single character
  * 
  * Examples:
- * - **/cache/ matches any cache directory at any depth
+ * - ** /cache/ matches any cache directory at any depth
  * - *.asp matches any .asp file
- * - **/cache/*.asp matches .asp files in any cache directory
+ * - ** /cache/ *.asp matches .asp files in any cache directory
  */
 class IgnoreList
 {
@@ -49,7 +49,7 @@ public:
     
     /**
      * Add a pattern to the ignore list.
-     * @param pattern The pattern to add (e.g., "**/cache/", "*.asp")
+     * @param pattern The pattern to add (e.g., "** /cache/", "*.asp")
      */
     void addPattern(const QString &pattern);
     

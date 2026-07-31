@@ -7,6 +7,7 @@
 
 #include "kfinddlg.h"
 
+#include <QCheckBox>
 #include <QDialogButtonBox>
 #include <QHBoxLayout>
 #include <QPushButton>
@@ -61,8 +62,12 @@ KfindDlg::KfindDlg(const QUrl &url, QWidget *parent)
     mStatusBar->addWidget(m_labelStatus, 1);
     mStatusBar->addWidget(m_labelProgress, 0);
     
+    m_showThumbnailsCb = new QCheckBox(i18nc("@option:check", "Show t&humbnails"), frame);
+    m_showThumbnailsCb->setChecked(true);
+
     QVBoxLayout *vBox = new QVBoxLayout(frame);
     vBox->addWidget(tabWidget, 0);
+    vBox->addWidget(m_showThumbnailsCb, 0);
     vBox->addWidget(win, 1);
     vBox->addWidget(mStatusBar, 0);
 
@@ -96,6 +101,7 @@ KfindDlg::KfindDlg(const QUrl &url, QWidget *parent)
     connect(m_stopButton, &QPushButton::clicked, this, &KfindDlg::stopSearch);
     connect(m_saveAsButton, &QPushButton::clicked, win, &KFindTreeView::saveResults);
     connect(m_ignoreListButton, &QPushButton::clicked, this, &KfindDlg::showIgnoreListDialog);
+    connect(m_showThumbnailsCb, &QCheckBox::toggled, win, &KFindTreeView::setThumbnailsEnabled);
 
     connect(buttonBox->button(QDialogButtonBox::Close), &QPushButton::clicked, this, &KfindDlg::finishAndClose);
 

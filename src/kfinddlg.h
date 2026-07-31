@@ -23,6 +23,7 @@ class KfindTabWidget;
 class KFindTreeView;
 class QPushButton;
 class QStatusBar;
+class QCheckBox;
 
 class KfindDlg : public QDialog
 {
@@ -64,6 +65,7 @@ private:
     KFindTreeView *win = nullptr;
     QPushButton *m_saveAsButton = nullptr;
     QPushButton *m_ignoreListButton = nullptr;
+    QCheckBox *m_showThumbnailsCb = nullptr;
     QPushButton *m_stopButton = nullptr;
     QPushButton *m_findButton = nullptr;
     QStatusBar *mStatusBar = nullptr;

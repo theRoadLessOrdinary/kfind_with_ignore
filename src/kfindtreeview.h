@@ -24,6 +24,11 @@ class KFindTreeView;
 class KActionCollection;
 class KfindDlg;
 
+namespace KIO
+{
+class PreviewJob;
+}
+
 class KFindItem
 {
 public:
@@ -34,6 +39,8 @@ public:
     KFileItem getFileItem() const;
 
     bool isValid() const;
+
+    void setIcon(const QIcon &icon);
 
 private:
     KFileItem m_fileItem;
@@ -52,6 +59,9 @@ public:
 
     void removeItem(const QUrl &);
     bool isInserted(const QUrl &);
+
+    void updateIcon(const QUrl &url, const QIcon &icon);
+    void resetIcons();
 
     void clear();
 
@@ -115,6 +125,7 @@ public Q_SLOTS:
     void copySelectionPath();
     void contextMenuRequested(const QPoint &p);
     void saveResults();
+    void setThumbnailsEnabled(bool enabled);
 
 private Q_SLOTS:
     void deleteSelectedFiles();
@@ -129,6 +140,8 @@ private Q_SLOTS:
     void showIgnoreMenu(const QPoint &pos);
     void addToIgnoreList(const QString &pattern);
 
+    void slotGotPreview(const KFileItem &item, const QPixmap &preview);
+
     void reconfigureMouseSettings();
     void updateMouseButtons();
 
@@ -141,10 +154,12 @@ Q_SIGNALS:
 private:
     KFileItemList selectedFileItems() const;
     void resizeToContents();
+    void requestPreviews(const KFileItemList &items);
 
     QList<QPersistentModelIndex> selectedVisibleIndexes();
 
     QDir m_baseDir;
+    bool m_thumbnailsEnabled = true;
 
     KFindItemModel *const m_model;
     KFindSortFilterProxyModel *const m_proxyModel;
