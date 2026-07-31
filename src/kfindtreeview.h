@@ -125,6 +125,9 @@ private Q_SLOTS:
     void slotExecuteSelected();
 
     void openContainingFolder();
+    
+    void showIgnoreMenu(const QPoint &pos);
+    void addToIgnoreList(const QString &pattern);
 
     void reconfigureMouseSettings();
     void updateMouseButtons();

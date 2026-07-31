@@ -11,6 +11,12 @@
 #include <QHBoxLayout>
 #include <QPushButton>
 #include <QStatusBar>
+#include <QDialog>
+#include <QVBoxLayout>
+#include <QListWidget>
+#include <QLineEdit>
+#include <QInputDialog>
+#include <QLabel>
 
 #include <KAboutApplicationDialog>
 #include <KAboutData>
@@ -22,6 +28,7 @@
 #include "kftabdlg.h"
 #include "kquery.h"
 #include "kfindtreeview.h"
+#include "ignorelist.h"
 
 KfindDlg::KfindDlg(const QUrl &url, QWidget *parent)
     : QDialog(parent)
@@ -66,16 +73,21 @@ KfindDlg::KfindDlg(const QUrl &url, QWidget *parent)
     buttonBox->addButton(m_stopButton, QDialogButtonBox::ActionRole);
     m_saveAsButton = new QPushButton;
     buttonBox->addButton(m_saveAsButton, QDialogButtonBox::ActionRole);
+    m_ignoreListButton = new QPushButton;
+    buttonBox->addButton(m_ignoreListButton, QDialogButtonBox::ActionRole);
     buttonBox->setOrientation(Qt::Vertical);
     m_findButton->setDefault(true);
 
     KGuiItem::assign(m_findButton, KStandardGuiItem::find());
     KGuiItem::assign(m_stopButton, KStandardGuiItem::stop());
     KGuiItem::assign(m_saveAsButton, KStandardGuiItem::saveAs());
+    m_ignoreListButton->setText(i18nc("@action:button", "Ignore List..."));
+    m_ignoreListButton->setIcon(QIcon::fromTheme(QStringLiteral("dialog-cancel")));
 
     m_findButton->setEnabled(true); // Enable "Find"
     m_stopButton->setEnabled(false); // Disable "Stop"
     m_saveAsButton->setEnabled(false); // Disable "Save As..."
+    m_ignoreListButton->setEnabled(true); // Enable "Ignore List..."
 
     mainLayout->addWidget(buttonBox);
 
@@ -83,6 +95,7 @@ KfindDlg::KfindDlg(const QUrl &url, QWidget *parent)
     connect(m_findButton, &QPushButton::clicked, this, &KfindDlg::startSearch);
     connect(m_stopButton, &QPushButton::clicked, this, &KfindDlg::stopSearch);
     connect(m_saveAsButton, &QPushButton::clicked, win, &KFindTreeView::saveResults);
+    connect(m_ignoreListButton, &QPushButton::clicked, this, &KfindDlg::showIgnoreListDialog);
 
     connect(buttonBox->button(QDialogButtonBox::Close), &QPushButton::clicked, this, &KfindDlg::finishAndClose);
 
@@ -281,6 +294,120 @@ QStringList KfindDlg::getAllSubdirs(QDir d)
         subdirs += getAllSubdirs(QDir(d.path() + QLatin1Char('/') + dir));
     }
     return subdirs;
+}
+
+void KfindDlg::showIgnoreListDialog()
+{
+    QDialog dialog(this);
+    dialog.setWindowTitle(i18nc("@title:window", "Ignore List"));
+    dialog.setMinimumSize(400, 300);
+    
+    QVBoxLayout *layout = new QVBoxLayout(&dialog);
+    
+    // Info label
+    QLabel *infoLabel = new QLabel(&dialog);
+    infoLabel->setText(i18nc("@info", "Patterns to ignore in search results. Supports gitignore-style wildcards:\n"
+                              "**  - matches any directories recursively\n"
+                              "*   - matches any characters except /\n"
+                              "?   - matches single character"));
+    infoLabel->setWordWrap(true);
+    layout->addWidget(infoLabel);
+    
+    // List widget for patterns
+    QListWidget *listWidget = new QListWidget(&dialog);
+    listWidget->setSelectionMode(QAbstractItemView::SingleSelection);
+    listWidget->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed);
+    
+    // Load existing patterns
+    IgnoreList *ignoreList = IgnoreList::instance();
+    QStringList patterns = ignoreList->patterns();
+    for (const QString &pattern : patterns) {
+        listWidget->addItem(pattern);
+    }
+    layout->addWidget(listWidget);
+    
+    // Buttons layout
+    QHBoxLayout *buttonLayout = new QHBoxLayout();
+    
+    QPushButton *addButton = new QPushButton(i18nc("@action:button", "Add..."), &dialog);
+    addButton->setIcon(QIcon::fromTheme(QStringLiteral("list-add")));
+    
+    QPushButton *removeButton = new QPushButton(i18nc("@action:button", "Remove"), &dialog);
+    removeButton->setIcon(QIcon::fromTheme(QStringLiteral("list-remove")));
+    removeButton->setEnabled(false);
+    
+    QPushButton *editButton = new QPushButton(i18nc("@action:button", "Edit..."), &dialog);
+    editButton->setIcon(QIcon::fromTheme(QStringLiteral("document-edit")));
+    editButton->setEnabled(false);
+    
+    buttonLayout->addWidget(addButton);
+    buttonLayout->addWidget(removeButton);
+    buttonLayout->addWidget(editButton);
+    buttonLayout->addStretch();
+    layout->addLayout(buttonLayout);
+    
+    // Enable/disable buttons based on selection
+    connect(listWidget, &QListWidget::itemSelectionChanged, &dialog, [listWidget, removeButton, editButton]() {
+        bool hasSelection = listWidget->currentItem() != nullptr;
+        removeButton->setEnabled(hasSelection);
+        editButton->setEnabled(hasSelection);
+    });
+    
+    // Add button
+    connect(addButton, &QPushButton::clicked, &dialog, [listWidget]() {
+        bool ok;
+        QString pattern = QInputDialog::getText(listWidget, 
+            i18nc("@title:window", "Add Ignore Pattern"),
+            i18nc("@label:textbox", "Pattern:"),
+            QLineEdit::Normal, QString(), &ok);
+        if (ok && !pattern.isEmpty()) {
+            listWidget->addItem(pattern);
+        }
+    });
+    
+    // Remove button
+    connect(removeButton, &QPushButton::clicked, &dialog, [listWidget]() {
+        QListWidgetItem *item = listWidget->currentItem();
+        if (item) {
+            delete listWidget->takeItem(listWidget->row(item));
+        }
+    });
+    
+    // Edit button
+    connect(editButton, &QPushButton::clicked, &dialog, [listWidget]() {
+        QListWidgetItem *item = listWidget->currentItem();
+        if (item) {
+            bool ok;
+            QString newPattern = QInputDialog::getText(listWidget,
+                i18nc("@title:window", "Edit Ignore Pattern"),
+                i18nc("@label:textbox", "Pattern:"),
+                QLineEdit::Normal, item->text(), &ok);
+            if (ok && !newPattern.isEmpty()) {
+                item->setText(newPattern);
+            }
+        }
+    });
+    
+    // Dialog buttons
+    QDialogButtonBox *dialogButtonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+    layout->addWidget(dialogButtonBox);
+    
+    connect(dialogButtonBox, &QDialogButtonBox::accepted, &dialog, [&dialog, listWidget, ignoreList]() {
+        // Save patterns
+        QStringList newPatterns;
+        for (int i = 0; i < listWidget->count(); ++i) {
+            QString pattern = listWidget->item(i)->text().trimmed();
+            if (!pattern.isEmpty()) {
+                newPatterns.append(pattern);
+            }
+        }
+        ignoreList->setPatterns(newPatterns);
+        dialog.accept();
+    });
+    
+    connect(dialogButtonBox, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    
+    dialog.exec();
 }
 
 #include "moc_kfinddlg.cpp"

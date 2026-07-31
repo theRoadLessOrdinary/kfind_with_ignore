@@ -53,6 +53,7 @@ public Q_SLOTS:
     void slotNewItems(const QString &);
 
     void finishAndClose();
+    void showIgnoreListDialog();
 
 Q_SIGNALS:
     void haveResults(bool);
@@ -62,6 +63,7 @@ private:
     KfindTabWidget *tabWidget = nullptr;
     KFindTreeView *win = nullptr;
     QPushButton *m_saveAsButton = nullptr;
+    QPushButton *m_ignoreListButton = nullptr;
     QPushButton *m_stopButton = nullptr;
     QPushButton *m_findButton = nullptr;
     QStatusBar *mStatusBar = nullptr;

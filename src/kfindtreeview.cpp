@@ -8,6 +8,7 @@
 
 #include "kfindtreeview.h"
 #include "kfinddlg.h"
+#include "ignorelist.h"
 
 #include <QApplication>
 #include <QClipboard>
@@ -672,6 +673,16 @@ void KFindTreeView::contextMenuRequested(const QPoint &p)
         m_contextMenu->addAction(m_actionCollection->action(QStringLiteral("properties")));
     }
 
+    // Ignore... submenu (only for single selection of local files)
+    if (fileList.count() == 1 && fileList.first().isLocalFile()) {
+        m_contextMenu->addSeparator();
+        QAction *ignoreAction = new QAction(i18nc("@action:incontextmenu", "Ignore..."), this);
+        connect(ignoreAction, &QAction::triggered, this, [this, p]() {
+            showIgnoreMenu(p);
+        });
+        m_contextMenu->addAction(ignoreAction);
+    }
+
     m_contextMenu->exec(this->mapToGlobal(p));
 }
 
@@ -748,6 +759,87 @@ void KFindTreeView::updateMouseButtons()
 void KFindTreeView::dragMoveEvent(QDragMoveEvent *e)
 {
     e->accept();
+}
+
+void KFindTreeView::showIgnoreMenu(const QPoint &pos)
+{
+    const auto fileList = selectedFileItems();
+    if (fileList.isEmpty() || fileList.count() > 1) {
+        return;
+    }
+    
+    const KFileItem &item = fileList.first();
+    if (!item.isLocalFile()) {
+        return;
+    }
+    
+    QString path = item.localPath();
+    
+    // Get the directory if it's a file, or the path itself if it's a directory
+    QString pathToUse;
+    if (item.isDir()) {
+        pathToUse = path;
+    } else {
+        // For files, use the parent directory
+        pathToUse = QFileInfo(path).path();
+    }
+    
+    // Generate path hierarchy
+    IgnoreList *ignoreList = IgnoreList::instance();
+    QStringList hierarchy = ignoreList->generatePathHierarchy(pathToUse);
+    
+    if (hierarchy.isEmpty()) {
+        return;
+    }
+    
+    // Create submenu
+    QMenu ignoreMenu(this);
+    ignoreMenu.setTitle(i18nc("@title:menu", "Ignore"));
+    
+    for (const QString &pathOption : hierarchy) {
+        QString displayPath = pathOption;
+        // Add trailing slash for directories to make it clear
+        if (!displayPath.endsWith(QLatin1Char('/'))) {
+            displayPath += QLatin1Char('/');
+        }
+        QAction *action = ignoreMenu.addAction(displayPath);
+        connect(action, &QAction::triggered, this, [this, pathOption]() {
+            addToIgnoreList(pathOption);
+        });
+    }
+    
+    // Show the menu at the cursor position
+    ignoreMenu.exec(this->mapToGlobal(pos));
+}
+
+void KFindTreeView::addToIgnoreList(const QString &pattern)
+{
+    // Add trailing slash for directory patterns
+    QString fullPattern = pattern;
+    if (!fullPattern.endsWith(QLatin1Char('/'))) {
+        fullPattern += QLatin1Char('/');
+    }
+    
+    IgnoreList::instance()->addPattern(fullPattern);
+    
+    // Remove matching items from current results
+    QList<KFindItem> itemList = m_model->getItemList();
+    QList<QUrl> urlsToRemove;
+    
+    for (const KFindItem &item : itemList) {
+        if (IgnoreList::instance()->matches(item.getFileItem().url())) {
+            urlsToRemove.append(item.getFileItem().url());
+        }
+    }
+    
+    // Remove items from the model
+    for (const QUrl &url : urlsToRemove) {
+        m_model->removeItem(url);
+    }
+    
+    // Update progress message
+    const QString str = i18np("one item found", "%1 items found", m_model->rowCount());
+    m_kfindDialog->setProgressMsg(str);
 }
 
 //END KFindTreeView

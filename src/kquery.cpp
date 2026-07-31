@@ -7,6 +7,7 @@
 
 #include "kquery.h"
 #include "kfind_debug.h"
+#include "ignorelist.h"
 #include <stdlib.h>
 
 #include <QCoreApplication>
@@ -214,6 +215,11 @@ void KQuery::processQuery(const KFileItem &file)
     }
 
     if (!m_showHiddenFiles && file.isHidden()) {
+        return;
+    }
+
+    // Check against ignore list
+    if (file.isLocalFile() && IgnoreList::instance()->matches(file.url())) {
         return;
     }
 

@@ -8,6 +8,8 @@ target_sources(kfind PRIVATE kfinddlg.cpp
     kftabdlg.h
     kquery.cpp
     kquery.h
+    ignorelist.cpp
+    ignorelist.h
     main.cpp)
 
 ecm_qt_declare_logging_category(kfind HEADER kfind_debug.h IDENTIFIER
