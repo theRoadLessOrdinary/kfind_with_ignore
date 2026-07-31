@@ -452,6 +452,7 @@ void KfindDlg::showSettingsDialog()
     alwaysStartInEdit->setMinimumHeight(36);
     QPushButton *browseButton = new QPushButton(i18nc("@action:button", "Browse..."), &dialog);
     alwaysStartInLayout->addWidget(alwaysStartInEdit);
+    alwaysStartInLayout->addSpacing(12);
     alwaysStartInLayout->addWidget(browseButton);
     layout->addLayout(alwaysStartInLayout);
 
