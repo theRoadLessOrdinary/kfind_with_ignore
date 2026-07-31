@@ -9,6 +9,7 @@
 
 #include <QCheckBox>
 #include <QDialogButtonBox>
+#include <QFileDialog>
 #include <QHBoxLayout>
 #include <QPushButton>
 #include <QStatusBar>
@@ -21,10 +22,12 @@
 
 #include <KAboutApplicationDialog>
 #include <KAboutData>
+#include <KConfigGroup>
 #include <KGuiItem>
 #include <KHelpMenu>
 #include <KLocalizedString>
 #include <KMessageBox>
+#include <KSharedConfig>
 
 #include "kftabdlg.h"
 #include "kquery.h"
@@ -80,6 +83,8 @@ KfindDlg::KfindDlg(const QUrl &url, QWidget *parent)
     buttonBox->addButton(m_saveAsButton, QDialogButtonBox::ActionRole);
     m_ignoreListButton = new QPushButton;
     buttonBox->addButton(m_ignoreListButton, QDialogButtonBox::ActionRole);
+    m_settingsButton = new QPushButton;
+    buttonBox->addButton(m_settingsButton, QDialogButtonBox::ActionRole);
     buttonBox->setOrientation(Qt::Vertical);
     m_findButton->setDefault(true);
 
@@ -88,11 +93,14 @@ KfindDlg::KfindDlg(const QUrl &url, QWidget *parent)
     KGuiItem::assign(m_saveAsButton, KStandardGuiItem::saveAs());
     m_ignoreListButton->setText(i18nc("@action:button", "Ignore List..."));
     m_ignoreListButton->setIcon(QIcon::fromTheme(QStringLiteral("dialog-cancel")));
+    m_settingsButton->setText(i18nc("@action:button", "Settings..."));
+    m_settingsButton->setIcon(QIcon::fromTheme(QStringLiteral("configure")));
 
     m_findButton->setEnabled(true); // Enable "Find"
     m_stopButton->setEnabled(false); // Disable "Stop"
     m_saveAsButton->setEnabled(false); // Disable "Save As..."
     m_ignoreListButton->setEnabled(true); // Enable "Ignore List..."
+    m_settingsButton->setEnabled(true); // Enable "Settings..."
 
     mainLayout->addWidget(buttonBox);
 
@@ -101,6 +109,7 @@ KfindDlg::KfindDlg(const QUrl &url, QWidget *parent)
     connect(m_stopButton, &QPushButton::clicked, this, &KfindDlg::stopSearch);
     connect(m_saveAsButton, &QPushButton::clicked, win, &KFindTreeView::saveResults);
     connect(m_ignoreListButton, &QPushButton::clicked, this, &KfindDlg::showIgnoreListDialog);
+    connect(m_settingsButton, &QPushButton::clicked, this, &KfindDlg::showSettingsDialog);
     connect(m_showThumbnailsCb, &QCheckBox::toggled, win, &KFindTreeView::setThumbnailsEnabled);
 
     connect(buttonBox->button(QDialogButtonBox::Close), &QPushButton::clicked, this, &KfindDlg::finishAndClose);
@@ -150,6 +159,12 @@ void KfindDlg::setStatusMsg(const QString &msg)
 void KfindDlg::startSearch()
 {
     tabWidget->setQuery(query);
+
+    KConfigGroup settingsGroup(KSharedConfig::openConfig(), QStringLiteral("Settings"));
+    if (settingsGroup.readEntry("RememberLastFolder", false)) {
+        settingsGroup.writePathEntry("LastFolder", query->url().toLocalFile());
+        settingsGroup.sync();
+    }
 
     isResultReported = false;
 
@@ -413,6 +428,57 @@ void KfindDlg::showIgnoreListDialog()
     
     connect(dialogButtonBox, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
     
+    dialog.exec();
+}
+
+void KfindDlg::showSettingsDialog()
+{
+    KConfigGroup settingsGroup(KSharedConfig::openConfig(), QStringLiteral("Settings"));
+
+    QDialog dialog(this);
+    dialog.setWindowTitle(i18nc("@title:window", "Settings"));
+
+    QVBoxLayout *layout = new QVBoxLayout(&dialog);
+
+    QLabel *alwaysStartInLabel = new QLabel(i18nc("@label:textbox", "Always start in:"), &dialog);
+    layout->addWidget(alwaysStartInLabel);
+
+    QHBoxLayout *alwaysStartInLayout = new QHBoxLayout();
+    QLineEdit *alwaysStartInEdit = new QLineEdit(&dialog);
+    alwaysStartInEdit->setText(settingsGroup.readPathEntry("AlwaysStartIn", QString()));
+    alwaysStartInEdit->setPlaceholderText(i18nc("@info:placeholder", "(leave empty to not force a folder)"));
+    QPushButton *browseButton = new QPushButton(i18nc("@action:button", "Browse..."), &dialog);
+    alwaysStartInLayout->addWidget(alwaysStartInEdit);
+    alwaysStartInLayout->addWidget(browseButton);
+    layout->addLayout(alwaysStartInLayout);
+
+    connect(browseButton, &QPushButton::clicked, &dialog, [&dialog, alwaysStartInEdit]() {
+        const QString dir = QFileDialog::getExistingDirectory(&dialog, i18nc("@title:window", "Select Folder"), alwaysStartInEdit->text());
+        if (!dir.isEmpty()) {
+            alwaysStartInEdit->setText(dir);
+        }
+    });
+
+    QCheckBox *rememberLastFolderCb = new QCheckBox(i18nc("@option:check", "Remember last used folder"), &dialog);
+    rememberLastFolderCb->setChecked(settingsGroup.readEntry("RememberLastFolder", false));
+    layout->addWidget(rememberLastFolderCb);
+
+    QLabel *infoLabel = new QLabel(i18nc("@info", "If both are set, \"Always start in\" takes priority over the remembered folder."), &dialog);
+    infoLabel->setWordWrap(true);
+    layout->addWidget(infoLabel);
+
+    QDialogButtonBox *dialogButtonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+    layout->addWidget(dialogButtonBox);
+
+    connect(dialogButtonBox, &QDialogButtonBox::accepted, &dialog, [&dialog, alwaysStartInEdit, rememberLastFolderCb, settingsGroup]() mutable {
+        settingsGroup.writePathEntry("AlwaysStartIn", alwaysStartInEdit->text().trimmed());
+        settingsGroup.writeEntry("RememberLastFolder", rememberLastFolderCb->isChecked());
+        settingsGroup.sync();
+        dialog.accept();
+    });
+
+    connect(dialogButtonBox, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+
     dialog.exec();
 }
 

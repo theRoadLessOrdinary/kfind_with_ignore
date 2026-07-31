@@ -55,6 +55,7 @@ public Q_SLOTS:
 
     void finishAndClose();
     void showIgnoreListDialog();
+    void showSettingsDialog();
 
 Q_SIGNALS:
     void haveResults(bool);
@@ -65,6 +66,7 @@ private:
     KFindTreeView *win = nullptr;
     QPushButton *m_saveAsButton = nullptr;
     QPushButton *m_ignoreListButton = nullptr;
+    QPushButton *m_settingsButton = nullptr;
     QCheckBox *m_showThumbnailsCb = nullptr;
     QPushButton *m_stopButton = nullptr;
     QPushButton *m_findButton = nullptr;

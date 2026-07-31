@@ -12,8 +12,10 @@
 #include <QUrl>
 
 #include <KAboutData>
+#include <KConfigGroup>
 #include <KLocalizedString>
 #include <KCrash>
+#include <KSharedConfig>
 
 #include "kfinddlg.h"
 #include "kfind_version.h"
@@ -60,6 +62,21 @@ int main(int argc, char **argv)
     if (!parser.positionalArguments().isEmpty())
     {
         url = QUrl::fromUserInput(parser.positionalArguments().at(0), QDir::currentPath(), QUrl::AssumeLocalFile);
+    }
+    if (url.isEmpty()) {
+        // No explicit path given on the command line: honor the "Always
+        // start in" / "Remember last folder" settings before falling back
+        // to the cwd/home defaults below.
+        const KConfigGroup settingsGroup(KSharedConfig::openConfig(), QStringLiteral("Settings"));
+        const QString alwaysStartIn = settingsGroup.readPathEntry("AlwaysStartIn", QString());
+        if (!alwaysStartIn.isEmpty() && QDir(alwaysStartIn).exists()) {
+            url = QUrl::fromLocalFile(alwaysStartIn);
+        } else if (settingsGroup.readEntry("RememberLastFolder", false)) {
+            const QString lastFolder = settingsGroup.readPathEntry("LastFolder", QString());
+            if (!lastFolder.isEmpty() && QDir(lastFolder).exists()) {
+                url = QUrl::fromLocalFile(lastFolder);
+            }
+        }
     }
     if (url.isEmpty()) {
         url = QUrl::fromLocalFile(QDir::currentPath());
