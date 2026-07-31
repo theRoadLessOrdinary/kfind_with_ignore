@@ -75,7 +75,6 @@ KfindDlg::KfindDlg(const QUrl &url, QWidget *parent)
     m_showThumbnailsCb->setChecked(true);
 
     m_iconsModeCb = new QCheckBox(i18nc("@option:check", "&Icons mode"), frame);
-    m_iconsModeCb->setChecked(false);
 
     QHBoxLayout *displayOptionsLayout = new QHBoxLayout();
     displayOptionsLayout->addWidget(m_showThumbnailsCb);
@@ -127,6 +126,15 @@ KfindDlg::KfindDlg(const QUrl &url, QWidget *parent)
     connect(m_settingsButton, &QPushButton::clicked, this, &KfindDlg::showSettingsDialog);
     connect(m_showThumbnailsCb, &QCheckBox::toggled, win, &KFindTreeView::setThumbnailsEnabled);
     connect(m_iconsModeCb, &QCheckBox::toggled, this, &KfindDlg::setIconsModeEnabled);
+
+    // Restore the last-used Details/Icons choice. Done after the connect()
+    // above (rather than via setChecked() at construction) so that a
+    // persisted "true" actually flips m_resultsStack over to m_iconView;
+    // setChecked() before the signal is connected would silently no-op.
+    {
+        const KConfigGroup settingsGroup(KSharedConfig::openConfig(), QStringLiteral("Settings"));
+        m_iconsModeCb->setChecked(settingsGroup.readEntry("IconsMode", false));
+    }
 
     connect(buttonBox->button(QDialogButtonBox::Close), &QPushButton::clicked, this, &KfindDlg::finishAndClose);
 
@@ -506,6 +514,10 @@ void KfindDlg::showSettingsDialog()
 void KfindDlg::setIconsModeEnabled(bool enabled)
 {
     m_resultsStack->setCurrentWidget(enabled ? static_cast<QWidget *>(m_iconView) : static_cast<QWidget *>(win));
+
+    KConfigGroup settingsGroup(KSharedConfig::openConfig(), QStringLiteral("Settings"));
+    settingsGroup.writeEntry("IconsMode", enabled);
+    settingsGroup.sync();
 }
 
 #include "moc_kfinddlg.cpp"
