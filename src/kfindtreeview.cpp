@@ -888,7 +888,7 @@ void KFindTreeView::showIgnoreMenu(const KFileItem &item, const QPoint &globalPo
     }
 
     QString path = item.localPath();
-    
+
     // Get the directory if it's a file, or the path itself if it's a directory
     QString pathToUse;
     if (item.isDir()) {
@@ -897,31 +897,54 @@ void KFindTreeView::showIgnoreMenu(const KFileItem &item, const QPoint &globalPo
         // For files, use the parent directory
         pathToUse = QFileInfo(path).path();
     }
-    
+
     // Generate path hierarchy
     IgnoreList *ignoreList = IgnoreList::instance();
     QStringList hierarchy = ignoreList->generatePathHierarchy(pathToUse);
-    
-    if (hierarchy.isEmpty()) {
-        return;
-    }
-    
+
     // Create submenu
     QMenu ignoreMenu(this);
     ignoreMenu.setTitle(i18nc("@title:menu", "Ignore"));
-    
+
+    // Extension / filename patterns -- only meaningful for files that have
+    // an extension. Not offered for directories or extensionless files.
+    const QFileInfo info(path);
+    if (!item.isDir() && !info.suffix().isEmpty()) {
+        const QString extPattern = QLatin1String("*.") + info.suffix();
+        QAction *extAction = ignoreMenu.addAction(extPattern);
+        connect(extAction, &QAction::triggered, this, [this, extPattern]() {
+            addToIgnoreList(extPattern);
+        });
+
+        const QString namePattern = info.completeBaseName() + QLatin1String(".*");
+        QAction *nameAction = ignoreMenu.addAction(namePattern);
+        connect(nameAction, &QAction::triggered, this, [this, namePattern]() {
+            addToIgnoreList(namePattern);
+        });
+
+        if (!hierarchy.isEmpty()) {
+            ignoreMenu.addSeparator();
+        }
+    }
+
     for (const QString &pathOption : hierarchy) {
         QString displayPath = pathOption;
-        // Add trailing slash for directories to make it clear
+        // Add trailing slash for directories to make it clear, and so
+        // IgnoreList::patternMatches() treats it as a directory pattern
+        // (matching everything under it) rather than a literal path.
         if (!displayPath.endsWith(QLatin1Char('/'))) {
             displayPath += QLatin1Char('/');
         }
         QAction *action = ignoreMenu.addAction(displayPath);
-        connect(action, &QAction::triggered, this, [this, pathOption]() {
-            addToIgnoreList(pathOption);
+        connect(action, &QAction::triggered, this, [this, displayPath]() {
+            addToIgnoreList(displayPath);
         });
     }
-    
+
+    if (ignoreMenu.actions().isEmpty()) {
+        return;
+    }
+
     // Show the menu at the cursor position
     ignoreMenu.exec(globalPos);
 }
@@ -933,13 +956,11 @@ void KFindTreeView::slotGotPreview(const KFileItem &item, const QPixmap &preview
 
 void KFindTreeView::addToIgnoreList(const QString &pattern)
 {
-    // Add trailing slash for directory patterns
-    QString fullPattern = pattern;
-    if (!fullPattern.endsWith(QLatin1Char('/'))) {
-        fullPattern += QLatin1Char('/');
-    }
-
-    IgnoreList::instance()->addPattern(fullPattern);
+    // Directory patterns already carry their own trailing slash (added by
+    // showIgnoreMenu's folder-hierarchy loop); extension/basename patterns
+    // must NOT get one appended here, or "*.jpg" would silently become the
+    // directory pattern "*.jpg/" and never match an actual file.
+    IgnoreList::instance()->addPattern(pattern);
     recheckIgnoreList();
 }
 

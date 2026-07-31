@@ -68,6 +68,7 @@ public:
     QCheckBox *subdirsCb;
     QCheckBox *useLocateCb;
     QCheckBox *hiddenFilesCb;
+    QCheckBox *ignoreTrashCb;
     // for third page
     KComboBox *typeBox;
     KLineEdit *textEdit;

@@ -27,6 +27,16 @@
 #include <KFileMetaData/PropertyInfo>
 #include <KFileMetaData/SimpleExtractionResult>
 
+// Matches both the standard per-user trash (~/.local/share/Trash, or more
+// generally $XDG_DATA_HOME/Trash) and the per-partition trash directories
+// (.Trash-<uid>) that appear on other mounted filesystems per the
+// freedesktop.org trash spec.
+static bool isTrashPath(const QString &path)
+{
+    static const QRegularExpression trashRx(QStringLiteral(R"((^|/)\.local/share/Trash(/|$)|(^|/)\.Trash(-\d+)?(/|$))"));
+    return trashRx.match(path).hasMatch();
+}
+
 KQuery::KQuery(QObject *parent)
     : QObject(parent)
     , m_filetype(0)
@@ -40,6 +50,7 @@ KQuery::KQuery(QObject *parent)
     , m_search_binary(false)
     , m_useLocate(false)
     , m_showHiddenFiles(false)
+    , m_ignoreTrash(false)
     , job(nullptr)
     , m_insideCheckEntries(false)
     , m_result(0)
@@ -220,6 +231,10 @@ void KQuery::processQuery(const KFileItem &file)
 
     // Check against ignore list
     if (file.isLocalFile() && IgnoreList::instance()->matches(file.url())) {
+        return;
+    }
+
+    if (m_ignoreTrash && file.isLocalFile() && isTrashPath(file.localPath())) {
         return;
     }
 
@@ -555,6 +570,11 @@ void KQuery::setUseFileIndex(bool useLocate)
 void KQuery::setShowHiddenFiles(bool showHidden)
 {
     m_showHiddenFiles = showHidden;
+}
+
+void KQuery::setIgnoreTrash(bool ignoreTrash)
+{
+    m_ignoreTrash = ignoreTrash;
 }
 
 void KQuery::slotreadyReadStandardError()

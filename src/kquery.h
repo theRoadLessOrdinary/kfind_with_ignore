@@ -45,6 +45,7 @@ public:
     void setMetaInfo(const QString &metainfo, const QString &metainfokey);
     void setUseFileIndex(bool);
     void setShowHiddenFiles(bool);
+    void setIgnoreTrash(bool);
 
     void start();
     void kill();
@@ -96,6 +97,7 @@ private:
     bool m_search_binary;
     bool m_useLocate;
     bool m_showHiddenFiles;
+    bool m_ignoreTrash;
     QByteArray bufferLocate;
     QStringList locateList;
     KProcess *processLocate = nullptr;

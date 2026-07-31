@@ -79,12 +79,14 @@ KfindTabWidget::KfindTabWidget(QWidget *parent)
     browseB = new QPushButton(i18n("&Browse..."), pages[0]);
     useLocateCb = new QCheckBox(i18nc("@option:check", "&Use files index"), pages[0]);
     hiddenFilesCb = new QCheckBox(i18nc("@option:check", "Show &hidden files"), pages[0]);
+    ignoreTrashCb = new QCheckBox(i18nc("@option:check", "Ignore &trash"), pages[0]);
     // Setup
 
     subdirsCb->setChecked(true);
     caseSensCb->setChecked(false);
     useLocateCb->setChecked(false);
     hiddenFilesCb->setChecked(false);
+    ignoreTrashCb->setChecked(true);
     if (QStandardPaths::findExecutable(QStringLiteral("locate")).isEmpty()) {
         useLocateCb->setEnabled(false);
     }
@@ -139,6 +141,7 @@ KfindTabWidget::KfindTabWidget(QWidget *parent)
     QHBoxLayout *layoutOne = new QHBoxLayout();
     layoutOne->addWidget(subdirsCb);
     layoutOne->addWidget(hiddenFilesCb);
+    layoutOne->addWidget(ignoreTrashCb);
 
     QHBoxLayout *layoutTwo = new QHBoxLayout();
     layoutTwo->addWidget(caseSensCb);
@@ -720,6 +723,8 @@ void KfindTabWidget::setQuery(KQuery *query)
     query->setUseFileIndex(useLocateCb->isChecked());
 
     query->setShowHiddenFiles(hiddenFilesCb->isChecked());
+
+    query->setIgnoreTrash(ignoreTrashCb->isChecked());
 
     query->setContext(textEdit->text(), caseContextCb->isChecked(), binaryContextCb->isChecked());
 }
