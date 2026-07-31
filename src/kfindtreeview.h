@@ -20,6 +20,7 @@
 #include <QSortFilterProxyModel>
 #include <QTreeView>
 #include <QUrl>
+#include <QWheelEvent>
 
 class QMenu;
 class KFindTreeView;
@@ -226,6 +227,13 @@ class KFindIconView : public QListView
     Q_OBJECT
 public:
     explicit KFindIconView(QWidget *parent, KFindTreeView *treeView);
+
+protected:
+    /**
+     * Ctrl+scroll zooms icon size in/out, like Dolphin. Plain scroll
+     * (no Ctrl) is passed through unchanged for normal scrolling.
+     */
+    void wheelEvent(QWheelEvent *event) override;
 
 private:
     KFindTreeView *const m_treeView;

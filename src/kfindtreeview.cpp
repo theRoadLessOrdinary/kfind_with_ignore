@@ -10,6 +10,8 @@
 #include "kfinddlg.h"
 #include "ignorelist.h"
 
+#include <algorithm>
+
 #include <QApplication>
 #include <QClipboard>
 #include <QFileDialog>
@@ -536,11 +538,12 @@ void KFindTreeView::requestPreviews(const KFileItemList &items)
     if (items.isEmpty()) {
         return;
     }
-    // Generate at Icons-mode resolution regardless of which view is
-    // currently visible: downscaling for the Details view's smaller
-    // decoration size looks fine, but the reverse (stretching a 32x32
-    // preview up to fill a 96x96 icon-view cell) looks blurry.
-    KIO::PreviewJob *previewJob = KIO::filePreview(items, QSize(96, 96));
+    // Generate above Icons mode's default display size (96x96, see
+    // KFindIconView::KFindIconView) so Ctrl+scroll zooming in the icon
+    // grid (up to KFindIconView::MaxIconSize) still has real resolution
+    // to downscale from instead of stretching a smaller pixmap and
+    // going blurry.
+    KIO::PreviewJob *previewJob = KIO::filePreview(items, QSize(256, 256));
     connect(previewJob, &KIO::PreviewJob::gotPreview, this, &KFindTreeView::slotGotPreview);
 }
 
@@ -1022,6 +1025,10 @@ void KFindTreeView::addToHideList(const QString &pattern)
 
 //BEGIN KFindIconView
 
+static constexpr int MinIconSize = 32;
+static constexpr int MaxIconSize = 256;
+static constexpr int IconSizeStep = 16;
+
 KFindIconView::KFindIconView(QWidget *parent, KFindTreeView *treeView)
     : QListView(parent)
     , m_treeView(treeView)
@@ -1050,6 +1057,24 @@ KFindIconView::KFindIconView(QWidget *parent, KFindTreeView *treeView)
     connect(this, &QListView::customContextMenuRequested, this, [this](const QPoint &p) {
         m_treeView->showContextMenu(m_treeView->selectedFileItems(), mapToGlobal(p));
     });
+}
+
+void KFindIconView::wheelEvent(QWheelEvent *event)
+{
+    if (event->modifiers() != Qt::ControlModifier) {
+        QListView::wheelEvent(event);
+        return;
+    }
+
+    const int steps = event->angleDelta().y() / 120;
+    if (steps == 0) {
+        event->accept();
+        return;
+    }
+
+    const int newSize = std::clamp(iconSize().width() + steps * IconSizeStep, MinIconSize, MaxIconSize);
+    setIconSize(QSize(newSize, newSize));
+    event->accept();
 }
 
 //END KFindIconView
