@@ -694,7 +694,7 @@ void KFindTreeView::slotExecuteSelected()
         if (index.column() == 0) {
             KFindItem item = m_model->itemAtIndex(index);
             if (item.isValid()) {
-                auto *job = new KIO::OpenUrlJob(item.getFileItem().targetUrl());
+                auto *job = new KIO::OpenUrlJob(item.getFileItem().targetUrl(), item.getFileItem().mimetype());
                 job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, this));
                 job->start();
             }
@@ -722,7 +722,7 @@ void KFindTreeView::openItem(const QModelIndex &proxyIndex)
 
     const KFindItem item = m_model->itemAtIndex(realIndex);
     if (item.isValid()) {
-        auto *job = new KIO::OpenUrlJob(item.getFileItem().targetUrl());
+        auto *job = new KIO::OpenUrlJob(item.getFileItem().targetUrl(), item.getFileItem().mimetype());
         job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, this));
         job->start();
     }
