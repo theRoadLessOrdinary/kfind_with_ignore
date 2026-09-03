@@ -65,7 +65,7 @@ KfindTabWidget::KfindTabWidget(QWidget *parent)
     QLabel *namedL = new QLabel(i18nc("this is the label for the name textfield", "&Named:"), pages[0]);
     namedL->setBuddy(nameBox);
     namedL->setObjectName(QStringLiteral("named"));
-    namedL->setToolTip(i18nc("@info:tooltip", "You can use wildcard matching and \";\" for separating multiple names"));
+    namedL->setToolTip(i18nc("@info:tooltip", "You can use wildcard matching and \";\" for separating multiple names, or check \"Regular expression\" below to use a regex instead"));
     dirBox = new KUrlComboBox(KUrlComboBox::Directories, pages[0]);
     dirBox->setEditable(true);
     dirBox->setCompletionObject(new KUrlCompletion(KUrlCompletion::DirCompletion));
@@ -80,6 +80,7 @@ KfindTabWidget::KfindTabWidget(QWidget *parent)
     useLocateCb = new QCheckBox(i18nc("@option:check", "&Use files index"), pages[0]);
     hiddenFilesCb = new QCheckBox(i18nc("@option:check", "Show &hidden files"), pages[0]);
     ignoreTrashCb = new QCheckBox(i18nc("@option:check", "Ignore &trash"), pages[0]);
+    nameRegexCb = new QCheckBox(i18nc("@option:check", "Regular e&xpression"), pages[0]);
     // Setup
 
     subdirsCb->setChecked(true);
@@ -87,6 +88,7 @@ KfindTabWidget::KfindTabWidget(QWidget *parent)
     useLocateCb->setChecked(false);
     hiddenFilesCb->setChecked(false);
     ignoreTrashCb->setChecked(true);
+    nameRegexCb->setChecked(false);
     if (QStandardPaths::findExecutable(QStringLiteral("locate")).isEmpty()) {
         useLocateCb->setEnabled(false);
     }
@@ -119,6 +121,13 @@ KfindTabWidget::KfindTabWidget(QWidget *parent)
                "</ul></qt>");
     nameBox->setWhatsThis(nameWhatsThis);
     namedL->setWhatsThis(nameWhatsThis);
+    const QString nameRegexWhatsThis
+        = i18n("<qt>If checked, the filename field above is interpreted as a "
+               "regular expression instead of wildcard matching, and the whole "
+               "filename must match it. The \";\" separator for multiple names "
+               "does not apply in this mode; use \"|\" for alternatives instead.</qt>");
+    nameRegexCb->setWhatsThis(nameRegexWhatsThis);
+    nameRegexCb->setToolTip(nameRegexWhatsThis);
     const QString whatsfileindex
         = i18n("<qt>This lets you use the files' index created by the <i>slocate</i> "
                "package to speed-up the search; remember to update the index from time to time "
@@ -146,6 +155,7 @@ KfindTabWidget::KfindTabWidget(QWidget *parent)
     QHBoxLayout *layoutTwo = new QHBoxLayout();
     layoutTwo->addWidget(caseSensCb);
     layoutTwo->addWidget(useLocateCb);
+    layoutTwo->addWidget(nameRegexCb);
 
     subgrid->addLayout(layoutOne);
     subgrid->addLayout(layoutTwo);
@@ -304,12 +314,20 @@ KfindTabWidget::KfindTabWidget(QWidget *parent)
 
     caseContextCb = new QCheckBox(i18nc("@option:check", "Case s&ensitive"), pages[2]);
     binaryContextCb = new QCheckBox(i18nc("@option:check", "Include &binary files"), pages[2]);
+    textRegexCb = new QCheckBox(i18nc("@option:check", "Regular expressio&n"), pages[2]);
 
     const QString binaryTooltip
         = i18n("<qt>This lets you search in any type of file, "
                "even those that usually do not contain text (for example "
                "program files and images).</qt>");
     binaryContextCb->setToolTip(binaryTooltip);
+
+    const QString textRegexTooltip
+        = i18n("<qt>If checked, the text above is interpreted as a regular "
+               "expression instead of plain text. A file matches if any line "
+               "matches the pattern.</qt>");
+    textRegexCb->setToolTip(textRegexTooltip);
+    textRegexCb->setWhatsThis(textRegexTooltip);
 
     metainfokeyEdit = new KLineEdit(pages[2]);
     metainfoEdit = new KLineEdit(pages[2]);
@@ -385,6 +403,7 @@ KfindTabWidget::KfindTabWidget(QWidget *parent)
     grid2->addWidget(textEdit, 1, 1, 1, 3);
     grid2->addWidget(caseContextCb, 2, 1);
     grid2->addWidget(binaryContextCb, 3, 1);
+    grid2->addWidget(textRegexCb, 2, 2);
 
     grid2->addWidget(textMetaKey, 4, 0);
     grid2->addWidget(metainfokeyEdit, 4, 1);
@@ -599,7 +618,7 @@ void KfindTabWidget::setQuery(KQuery *query)
     }
 
     QString regex = nameBox->currentText().isEmpty() ? QStringLiteral("*") : nameBox->currentText();
-    query->setRegExp(regex, caseSensCb->isChecked());
+    query->setRegExp(regex, caseSensCb->isChecked(), nameRegexCb->isChecked());
     itemAlreadyContained = false;
     for (int idx = 0; idx < nameBox->count(); idx++) {
         if (nameBox->itemText(idx) == nameBox->currentText()) {
@@ -726,7 +745,7 @@ void KfindTabWidget::setQuery(KQuery *query)
 
     query->setIgnoreTrash(ignoreTrashCb->isChecked());
 
-    query->setContext(textEdit->text(), caseContextCb->isChecked(), binaryContextCb->isChecked());
+    query->setContext(textEdit->text(), caseContextCb->isChecked(), binaryContextCb->isChecked(), textRegexCb->isChecked());
 }
 
 void KfindTabWidget::getDirectory()

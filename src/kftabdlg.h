@@ -69,10 +69,12 @@ public:
     QCheckBox *useLocateCb;
     QCheckBox *hiddenFilesCb;
     QCheckBox *ignoreTrashCb;
+    QCheckBox *nameRegexCb;
     // for third page
     KComboBox *typeBox;
     KLineEdit *textEdit;
     QCheckBox *caseSensCb;
+    QCheckBox *textRegexCb;
     KComboBox *m_usernameBox;
     KComboBox *m_groupBox;
     //for fourth page

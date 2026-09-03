@@ -45,6 +45,7 @@ KQuery::KQuery(QObject *parent)
     , m_sizeboundary2(0)
     , m_timeFrom(0)
     , m_timeTo(0)
+    , m_contextUseRegex(false)
     , m_recursive(false)
     , m_casesensitive(false)
     , m_search_binary(false)
@@ -467,7 +468,10 @@ void KQuery::processQuery(const KFileItem &file)
                 str.remove(xmlTags);
             }
 
-            if (str.indexOf(m_context, 0, m_casesensitive ? Qt::CaseSensitive : Qt::CaseInsensitive) != -1) {
+            const bool lineMatches = m_contextUseRegex
+                ? m_contentRegex.match(str).hasMatch()
+                : (str.indexOf(m_context, 0, m_casesensitive ? Qt::CaseSensitive : Qt::CaseInsensitive) != -1);
+            if (lineMatches) {
                 matchingLine = QString::number(matchingLineNumber) + QStringLiteral(": ") + str.trimmed();
                 found = true;
                 break;
@@ -485,16 +489,19 @@ void KQuery::processQuery(const KFileItem &file)
     m_foundFilesList.append(QPair<KFileItem, QString>(file, matchingLine));
 }
 
-void KQuery::setContext(const QString &context, bool casesensitive, bool search_binary)
+void KQuery::setContext(const QString &context, bool casesensitive, bool search_binary, bool useRegex)
 {
     m_context = context;
     m_casesensitive = casesensitive;
     m_search_binary = search_binary;
-    m_regexp.setPatternSyntax(QRegExp::Wildcard);
-    if (casesensitive) {
-        m_regexp.setCaseSensitivity(Qt::CaseSensitive);
-    } else {
-        m_regexp.setCaseSensitivity(Qt::CaseInsensitive);
+    m_contextUseRegex = useRegex;
+
+    if (useRegex) {
+        QRegularExpression::PatternOptions options = QRegularExpression::NoPatternOption;
+        if (!casesensitive) {
+            options |= QRegularExpression::CaseInsensitiveOption;
+        }
+        m_contentRegex = QRegularExpression(context, options);
     }
 }
 
@@ -537,18 +544,27 @@ void KQuery::setGroupname(const QString &groupname)
     m_groupname = groupname;
 }
 
-void KQuery::setRegExp(const QString &regexp, bool caseSensitive)
+void KQuery::setRegExp(const QString &regexp, bool caseSensitive, bool useRegex)
 {
-    const QStringList strList = regexp.split(QLatin1Char(';'), Qt::SkipEmptyParts);
-    //  QRegExp globChars ("[\\*\\?\\[\\]]", TRUE, FALSE);
     qDeleteAll(m_regexps);
     m_regexps.clear();
-    m_regexps.reserve(strList.size());
 
-    //  m_regexpsContainsGlobs.clear();
-    for (const auto &str : strList) {
-        //m_regexpsContainsGlobs.append(regExp->pattern().contains(globChars));
-        m_regexps.append(new QRegExp(str, (caseSensitive ? Qt::CaseSensitive : Qt::CaseInsensitive), QRegExp::Wildcard));
+    const Qt::CaseSensitivity cs = caseSensitive ? Qt::CaseSensitive : Qt::CaseInsensitive;
+
+    if (useRegex) {
+        // In regex mode the whole field is a single pattern; use "|" for alternatives
+        // instead of the ";" separator used by wildcard mode.
+        m_regexps.append(new QRegExp(regexp, cs, QRegExp::RegExp2));
+    } else {
+        const QStringList strList = regexp.split(QLatin1Char(';'), Qt::SkipEmptyParts);
+        //  QRegExp globChars ("[\\*\\?\\[\\]]", TRUE, FALSE);
+        m_regexps.reserve(strList.size());
+
+        //  m_regexpsContainsGlobs.clear();
+        for (const auto &str : strList) {
+            //m_regexpsContainsGlobs.append(regExp->pattern().contains(globChars));
+            m_regexps.append(new QRegExp(str, cs, QRegExp::Wildcard));
+        }
     }
 }
 

@@ -16,6 +16,7 @@
 #include <QUrl>
 #include <QQueue>
 #include <QRegExp>
+#include <QRegularExpression>
 #include <QStringList>
 
 #include <KIO/ListJob>
@@ -34,12 +35,12 @@ public:
     /* Functions to set Query requirements */
     void setSizeRange(int mode, KIO::filesize_t value1, KIO::filesize_t value2);
     void setTimeRange(time_t from, time_t to);
-    void setRegExp(const QString &regexp, bool caseSensitive);
+    void setRegExp(const QString &regexp, bool caseSensitive, bool useRegex = false);
     void setRecursive(bool recursive);
     void setPath(const QUrl &url);
     void setFileType(int filetype);
     void setMimeType(const QStringList &mimetype);
-    void setContext(const QString &context, bool casesensitive, bool search_binary);
+    void setContext(const QString &context, bool casesensitive, bool search_binary, bool useRegex = false);
     void setUsername(const QString &username);
     void setGroupname(const QString &groupname);
     void setMetaInfo(const QString &metainfo, const QString &metainfokey);
@@ -85,7 +86,8 @@ private:
     QUrl m_url;
     time_t m_timeFrom;
     time_t m_timeTo;
-    QRegExp m_regexp;// regexp for file content
+    QRegularExpression m_contentRegex;// regex for file content (used when m_contextUseRegex is true)
+    bool m_contextUseRegex;
     bool m_recursive;
     QStringList m_mimetype;
     QString m_context;
