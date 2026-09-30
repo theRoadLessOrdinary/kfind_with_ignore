@@ -881,6 +881,23 @@ void KFindTreeView::dragMoveEvent(QDragMoveEvent *e)
     e->accept();
 }
 
+QStringList KFindTreeView::searchSubfolderHierarchy(const QStringList &hierarchy) const
+{
+    // Only offer folders strictly below the folder being searched. The
+    // search folder itself and its parents would hide/ignore every result.
+    const QString base = QDir::cleanPath(m_baseDir.absolutePath());
+    const QString basePrefix = base.endsWith(QLatin1Char('/')) ? base : base + QLatin1Char('/');
+
+    QStringList result;
+    for (const QString &entry : hierarchy) {
+        const QString absolute = QLatin1Char('/') + entry;
+        if (absolute.startsWith(basePrefix) && absolute.length() > basePrefix.length()) {
+            result.append(entry);
+        }
+    }
+    return result;
+}
+
 void KFindTreeView::showIgnoreMenu(const KFileItem &item, const QPoint &globalPos)
 {
     if (!item.isLocalFile()) {
@@ -900,7 +917,7 @@ void KFindTreeView::showIgnoreMenu(const KFileItem &item, const QPoint &globalPo
 
     // Generate path hierarchy
     IgnoreList *ignoreList = IgnoreList::instance();
-    QStringList hierarchy = ignoreList->generatePathHierarchy(pathToUse);
+    QStringList hierarchy = searchSubfolderHierarchy(ignoreList->generatePathHierarchy(pathToUse));
 
     // Create submenu
     QMenu ignoreMenu(this);
@@ -996,7 +1013,7 @@ void KFindTreeView::showHideMenu(const KFileItem &item, const QPoint &globalPos)
     QString pathToUse = item.isDir() ? path : QFileInfo(path).path();
 
     IgnoreList *ignoreList = IgnoreList::instance();
-    QStringList hierarchy = ignoreList->generatePathHierarchy(pathToUse);
+    QStringList hierarchy = searchSubfolderHierarchy(ignoreList->generatePathHierarchy(pathToUse));
 
     if (hierarchy.isEmpty()) {
         return;

@@ -182,6 +182,7 @@ private Q_SLOTS:
     void addToIgnoreList(const QString &pattern);
 
     void showHideMenu(const KFileItem &item, const QPoint &globalPos);
+    QStringList searchSubfolderHierarchy(const QStringList &hierarchy) const;
     void addToHideList(const QString &pattern);
 
     void slotGotPreview(const KFileItem &item, const QPixmap &preview);
