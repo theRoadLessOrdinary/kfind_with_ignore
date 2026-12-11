@@ -186,6 +186,7 @@ private Q_SLOTS:
     void addToHideList(const QString &pattern);
 
     void slotGotPreview(const KFileItem &item, const QPixmap &preview);
+    void startPreviewJob();
 
     void reconfigureMouseSettings();
     void updateMouseButtons();
@@ -204,6 +205,10 @@ private:
 
     QDir m_baseDir;
     bool m_thumbnailsEnabled = true;
+    // One PreviewJob at a time, because 30+ parallel jobs pushed thumbnails past KIO's 5 s limit
+    KFileItemList m_pendingPreviews;
+    bool m_previewRunning = false;
+    QSet<QUrl> m_previewRetried; // KIO drops a thumbnail that takes over 5 s, so retry each once
 
     KFindItemModel *const m_model;
     KFindSortFilterProxyModel *const m_proxyModel;

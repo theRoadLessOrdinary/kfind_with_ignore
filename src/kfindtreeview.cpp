@@ -538,13 +538,34 @@ void KFindTreeView::requestPreviews(const KFileItemList &items)
     if (items.isEmpty()) {
         return;
     }
+    m_pendingPreviews += items;
+    if (!m_previewRunning) {
+        startPreviewJob();
+    }
+}
+
+void KFindTreeView::startPreviewJob()
+{
+    m_previewRunning = !m_pendingPreviews.isEmpty();
+    if (!m_previewRunning) {
+        m_previewRetried.clear();
+        return;
+    }
     // Generate above Icons mode's default display size (96x96, see
     // KFindIconView::KFindIconView) so Ctrl+scroll zooming in the icon
     // grid (up to KFindIconView::MaxIconSize) still has real resolution
     // to downscale from instead of stretching a smaller pixmap and
     // going blurry.
-    KIO::PreviewJob *previewJob = KIO::filePreview(items, QSize(256, 256));
+    KIO::PreviewJob *previewJob = KIO::filePreview(m_pendingPreviews, QSize(256, 256));
+    m_pendingPreviews.clear();
     connect(previewJob, &KIO::PreviewJob::gotPreview, this, &KFindTreeView::slotGotPreview);
+    connect(previewJob, &KIO::PreviewJob::failed, this, [this](const KFileItem &item) {
+        if (!m_previewRetried.contains(item.url())) {
+            m_previewRetried.insert(item.url());
+            m_pendingPreviews.append(item);
+        }
+    });
+    connect(previewJob, &KJob::result, this, &KFindTreeView::startPreviewJob);
 }
 
 void KFindTreeView::setThumbnailsEnabled(bool enabled)
