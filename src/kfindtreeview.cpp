@@ -556,7 +556,9 @@ void KFindTreeView::startPreviewJob()
     // grid (up to KFindIconView::MaxIconSize) still has real resolution
     // to downscale from instead of stretching a smaller pixmap and
     // going blurry.
-    KIO::PreviewJob *previewJob = KIO::filePreview(m_pendingPreviews, QSize(256, 256));
+    // KIO's default plugin list leaves out plugins like svgthumbnail, so ask for every installed one
+    static const QStringList allPlugins = KIO::PreviewJob::availablePlugins();
+    KIO::PreviewJob *previewJob = KIO::filePreview(m_pendingPreviews, QSize(256, 256), &allPlugins);
     m_pendingPreviews.clear();
     connect(previewJob, &KIO::PreviewJob::gotPreview, this, &KFindTreeView::slotGotPreview);
     connect(previewJob, &KIO::PreviewJob::failed, this, [this](const KFileItem &item) {
